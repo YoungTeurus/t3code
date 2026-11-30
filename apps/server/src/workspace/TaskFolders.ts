@@ -339,6 +339,13 @@ const make = Effect.gen(function* () {
   const exists = (target: string) =>
     fileSystem.exists(target).pipe(Effect.orElseSucceed(() => false));
   const isRepository = (folder: string) => exists(path.join(folder, ".git"));
+  const isArcWorkspace = Effect.fnUntraced(function* (folder: string) {
+    for (let directory = path.resolve(folder); ; directory = path.dirname(directory)) {
+      if (yield* exists(path.join(directory, ".git"))) return false;
+      if (yield* exists(path.join(directory, ".arc"))) return true;
+      if (path.dirname(directory) === directory) return false;
+    }
+  });
   const occupied = Effect.fnUntraced(function* (target: string) {
     if (!(yield* exists(target))) return false;
     const isDirectory = (yield* fileSystem.stat(target).pipe(Effect.option)).pipe(
@@ -577,6 +584,15 @@ const make = Effect.gen(function* () {
   const plan: TaskFolders["Service"]["plan"] = Effect.fn("TaskFolders.plan")(function* (input) {
     const project = yield* readProject("plan", input.projectId);
     const projectRoot = path.resolve(project.workspaceRoot);
+    if (yield* isArcWorkspace(projectRoot)) {
+      if ((input.repositories ?? []).length > 0)
+        return yield* new TaskFolderError({
+          operation: "plan",
+          detail:
+            "Arc projects use native worktree isolation; selecting Git repositories for a task folder is unsupported.",
+        });
+      return null;
+    }
     const classified = yield* Effect.forEach(
       yield* trackedFolders(project),
       (folder) => {
@@ -730,8 +746,14 @@ const make = Effect.gen(function* () {
     target: string,
     trackedRepositories: ReadonlyArray<string>,
     skip?: string,
-  ) => Effect.Effect<void, PlatformError.PlatformError> = Effect.fnUntraced(
+  ) => Effect.Effect<void, PlatformError.PlatformError | TaskFolderError> = Effect.fnUntraced(
     function* (source, target, trackedRepositories, skip) {
+      if (yield* isArcWorkspace(source))
+        return yield* new TaskFolderError({
+          operation: "create",
+          detail:
+            "Arc checkout files cannot be linked into a task folder. Use native worktree isolation.",
+        });
       yield* fileSystem.makeDirectory(target, { recursive: true });
       for (const name of yield* fileSystem.readDirectory(source)) {
         const entry = path.join(source, name);

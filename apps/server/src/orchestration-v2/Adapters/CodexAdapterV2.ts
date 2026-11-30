@@ -2457,6 +2457,7 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
             string,
             {
               readonly turnInput: ProviderAdapter.ProviderAdapterV2TurnInput;
+              readonly runtimePolicy?: ProviderAdapter.ProviderAdapterV2RuntimePolicy;
               readonly hasPrompt?: boolean;
             }
           >(),
@@ -2850,6 +2851,7 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
 
         const registerRootTurn = Effect.fn("CodexAdapterV2.registerRootTurn")(function* (input: {
           readonly turnInput: ProviderAdapter.ProviderAdapterV2TurnInput;
+          readonly runtimePolicy?: ProviderAdapter.ProviderAdapterV2RuntimePolicy;
           readonly hasPrompt?: boolean;
           readonly nativeTurnId: string;
           readonly startedAt: DateTime.Utc;
@@ -2870,7 +2872,13 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
           const context: ActiveCodexTurnContext = {
             ...(input.waitForNativeStart ? { nativeStartReady: yield* Deferred.make<void>() } : {}),
             ...(input.hasPrompt ? { promptPending: true } : {}),
-            input: input.turnInput,
+            input:
+              input.runtimePolicy === undefined
+                ? input.turnInput
+                : {
+                    ...input.turnInput,
+                    runtimePolicy: input.runtimePolicy,
+                  },
             projectionAppThread: input.turnInput.appThread,
             projectionThreadId: input.turnInput.threadId,
             projectionRunId: input.turnInput.runId,
@@ -8157,6 +8165,7 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
           rejection: CodexErrors.CodexAppServerRequestError,
           params: CodexTurnStartParams,
           workspaceWriteNetworkAccess: boolean | undefined,
+          usePolicy: (params: CodexTurnStartParams) => void,
         ) {
           const read = yield* client
             .request("configRequirements/read", undefined)
@@ -8181,6 +8190,7 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
             requested: { sandbox: params.sandboxPolicy?.type, approval: params.approvalPolicy },
             used: { sandbox: lowered.sandboxPolicy?.type, approval: lowered.approvalPolicy },
           });
+          usePolicy(lowered);
           return yield* client.request("turn/start", lowered);
         });
 
@@ -8233,7 +8243,25 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
                   workspaceWriteNetworkAccess,
                 )
               : builtTurnStartParams;
-            const pendingTurn = { turnInput, hasPrompt: codexInput.length > 0 };
+            const pendingTurn: {
+              readonly turnInput: ProviderAdapter.ProviderAdapterV2TurnInput;
+              readonly hasPrompt: boolean;
+              runtimePolicy?: ProviderAdapter.ProviderAdapterV2RuntimePolicy;
+            } = { turnInput, hasPrompt: codexInput.length > 0 };
+            const usePolicy = (params: CodexTurnStartParams) => {
+              if (
+                params.sandboxPolicy === builtTurnStartParams.sandboxPolicy &&
+                params.approvalPolicy === builtTurnStartParams.approvalPolicy
+              )
+                return;
+              pendingTurn.runtimePolicy = {
+                ...turnInput.runtimePolicy,
+                runtimeMode: "approval-required",
+                approvalPolicy: params.approvalPolicy,
+                sandboxPolicy: params.sandboxPolicy,
+              };
+            };
+            usePolicy(turnStartParams);
             yield* Ref.update(pendingRootTurns, (current) => {
               const updated = new Map(current);
               updated.set(threadId, pendingTurn);
@@ -8259,6 +8287,7 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
                         error,
                         turnStartParams,
                         workspaceWriteNetworkAccess,
+                        usePolicy,
                       )
                     : Effect.fail(error),
               }),

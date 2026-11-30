@@ -11,6 +11,7 @@ import type {
 import { remarkKeepWindowsPaths } from "./markdownWindowsPaths.ts";
 import { type PluggableList, type Processor, type Transformer, unified } from "unified";
 import remarkParse from "remark-parse";
+import remarkMath from "remark-math";
 import remarkRehype from "remark-rehype";
 import { find, html } from "property-information";
 import rehypeRaw from "rehype-raw";
@@ -753,6 +754,17 @@ export function decodeMarkdownLinkEscapes(href: string): string {
 }
 
 export function createChatMarkdownParser(plugins: PluggableList) {
-  const processor = imageSourceProcessor().use(plugins).freeze();
-  return (markdown: string) => processor.runSync(processor.parse(markdown), markdown);
+  const processors = new Map<string, typeof imageSourceProcessor>();
+  return (markdown: string, options: { readonly math: boolean; readonly breaks: boolean }) => {
+    const key = `${+options.math}${+options.breaks}`;
+    let processor = processors.get(key);
+    if (processor === undefined) {
+      processor = imageSourceProcessor();
+      if (options.math) processor.use(remarkMath, { singleDollarTextMath: true });
+      if (options.breaks) processor.use(remarkBreaks);
+      processor.use(plugins).freeze();
+      processors.set(key, processor);
+    }
+    return processor.runSync(processor.parse(markdown), markdown);
+  };
 }

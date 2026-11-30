@@ -66,6 +66,8 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("GitWorkflowServi
           Layer.mock(VcsDriver.VcsDriver)({
             backend,
             checkpoints: {
+              resolveCleanHead: () => Effect.die("unexpected clean head"),
+              captureHeadCheckpoint: () => Effect.die("unexpected head checkpoint"),
               captureCheckpoint: unexpectedCheckpoint,
               hasCheckpointRef: unexpectedCheckpoint,
               restoreCheckpoint: unexpectedCheckpoint,

@@ -1,3 +1,4 @@
+import * as FeatureFlags from "@t3tools/shared/FeatureFlags";
 import { SourceControlProviderKind } from "@t3tools/contracts";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
@@ -880,6 +881,7 @@ const makeArcanumService = (input: {
     const instance = yield* ArcanumDriver.driver.make.pipe(
       Effect.provide(
         Layer.mergeAll(
+          FeatureFlags.layerTest(),
           TestSourceControlHost.layer(input.review === undefined ? {} : { review: input.review }),
           Layer.succeed(HttpClient.HttpClient, client),
           SourceControlRateLimit.layer,

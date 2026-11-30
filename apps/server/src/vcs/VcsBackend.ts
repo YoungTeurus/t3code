@@ -78,10 +78,38 @@ export const makeVcsBackend = Effect.gen(function* () {
   return {
     execute: route("execute"),
     status: route("status"),
-    readRefSnapshot: (cwd: string) =>
+    pushHooks: (cwd: string) =>
+      registry.resolve({ cwd }).pipe(
+        Effect.flatMap(({ kind }) => (kind === "git" ? git.pushHooks(cwd) : Effect.succeed(null))),
+        Effect.mapError(
+          (cause) =>
+            new GitCommandError({
+              cwd,
+              operation: "VcsBackend.pushHooks",
+              command: "vcs-route",
+              detail: "Could not resolve the repository's push hooks.",
+              cause,
+            }),
+        ),
+      ),
+    readStatusRefreshRefs: (cwd: string) =>
       registry.resolve({ cwd }).pipe(
         Effect.flatMap(({ kind }) =>
-          kind === "git" ? git.readRefSnapshot(cwd) : Effect.succeed(null),
+          kind === "git" ? git.readStatusRefreshRefs(cwd) : Effect.succeed(null),
+        ),
+        Effect.orElseSucceed(() => null),
+      ),
+    readStatusPoll: (cwd: string, branch: string | null, refreshUpstream: boolean) =>
+      registry.resolve({ cwd }).pipe(
+        Effect.flatMap(({ kind }) =>
+          kind === "git" ? git.readStatusPoll(cwd, branch, refreshUpstream) : Effect.succeed(null),
+        ),
+        Effect.orElseSucceed(() => null),
+      ),
+    readRefSnapshot: (cwd: string, refs?: string) =>
+      registry.resolve({ cwd }).pipe(
+        Effect.flatMap(({ kind }) =>
+          kind === "git" ? git.readRefSnapshot(cwd, refs) : Effect.succeed(null),
         ),
         Effect.orElseSucceed(() => null),
       ),

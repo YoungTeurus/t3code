@@ -4358,6 +4358,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       >,
       events: Ref.Ref<Array<OrchestrationV2DomainEvent>>,
       effects: Ref.Ref<Array<PendingOrchestrationEffectV2>>,
+      hasTriggerAutomation: boolean,
     ) {
       const thread = yield* projectionStore
         .getThread(command.threadId)
@@ -4411,7 +4412,35 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         const { includesRemarks: _, ...mutation } = entry;
         yield* dispatchThreadMutation(mutation, events, effects);
       }
-      if (wake === undefined || outdated[0]) return;
+      if (wake === undefined || outdated[0]) {
+        if (
+          thread.triggerWait != null &&
+          entries.some(({ entry }) => entry.watch === null) &&
+          !hasTriggerAutomation
+        ) {
+          const { thread: updated } = yield* getProjectionWithPendingEvents(
+            command.threadId,
+            events,
+          );
+          if (
+            !threadPullRequestsOf(updated).some(
+              (link) => link.source !== "stack-dismissed" && link.watch !== undefined,
+            )
+          ) {
+            yield* emit(
+              events,
+              command,
+            )({
+              type: "thread.metadata-updated",
+              threadId: command.threadId,
+              providerInstanceId: updated.providerInstanceId,
+              occurredAt: yield* DateTime.now,
+              payload: { ...updated, triggerWait: null },
+            });
+          }
+        }
+        return;
+      }
       const { sections, ...wakeMessage } = wake;
       const stamps = entries.map(({ entry, key }, index) => ({
         ...key,
@@ -16642,7 +16671,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         yield* dispatchThreadMutation(command, events, effects);
         break;
       case "thread.pull-request-watch.sync":
-        yield* dispatchPullRequestWatchSync(command, events, effects);
+        yield* dispatchPullRequestWatchSync(command, events, effects, hasTriggerAutomation);
         break;
       case "thread.guest-share.open":
       case "thread.guest-share.redeem":
@@ -17026,7 +17055,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       : undefined;
     const checksTriggerSources =
       (command.type === "thread.metadata.update" && command.triggerWait != null) ||
-      (command.type === "thread.pull-request.watch" && !command.watching);
+      (command.type === "thread.pull-request.watch" && !command.watching) ||
+      (command.type === "thread.pull-request-watch.sync" &&
+        (command.watch === null || command.others?.some((entry) => entry.watch === null) === true));
     const hasTriggerAutomation = checksTriggerSources
       ? yield* eventSink
           .hasEnabledBoundAutomation(commandThreadId(command))

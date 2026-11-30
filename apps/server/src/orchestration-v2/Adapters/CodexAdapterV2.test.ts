@@ -896,7 +896,7 @@ function withConfigReadBeforeTurnStart(
           { config: {}, origins: {} },
         ]);
       }
-      if (frame.method === "turn/start") {
+      if (frame.method === "turn/start" && entry.label !== "turn/start/lowered") {
         if (!namedThreads.has(params.threadId)) {
           namedThreads.add(params.threadId);
           exchanges.push(["thread/name/set", { threadId: params.threadId, name: threadName }, {}]);
@@ -3298,6 +3298,7 @@ describe("CodexAdapterV2 post-settle continuation", () => {
       const nativeThreadId = "managed-thread";
       const nativeTurnId = "managed-turn";
       const prompt = "work";
+      const pending = yield* Queue.unbounded<OrchestrationV2RuntimeRequest>();
       const preamble = codexReplayPreamble({ nativeThreadId, nativeTurnId, prompt });
       const rejectedTurnStart = preamble.at(-3)!;
       assert.equal(rejectedTurnStart.type, "expect_outbound");
@@ -3360,6 +3361,21 @@ describe("CodexAdapterV2 post-settle continuation", () => {
           },
           {
             type: "emit_inbound",
+            frame: {
+              id: 0,
+              method: "item/commandExecution/requestApproval",
+              params: {
+                threadId: nativeThreadId,
+                turnId: nativeTurnId,
+                itemId: "managed-command",
+                command: "rm -rf output",
+                cwd: "/workspace",
+              },
+            },
+          },
+          { type: "expect_outbound", frame: { id: 0, result: { decision: "accept" } } },
+          {
+            type: "emit_inbound",
             label: "turn/completed",
             frame: {
               method: "turn/completed",
@@ -3371,7 +3387,11 @@ describe("CodexAdapterV2 post-settle continuation", () => {
           },
         ],
       });
-      const harness = yield* makeCodexReplayHarness(transcript);
+      const harness = yield* makeCodexReplayHarness(transcript, (event) =>
+        event.type === "runtime_request.updated" && event.runtimeRequest.status === "pending"
+          ? Queue.offer(pending, event.runtimeRequest)
+          : Effect.void,
+      );
       yield* harness.runtime.startTurn(
         makeCodexTestTurnInput({
           threadId: harness.threadId,
@@ -3381,6 +3401,15 @@ describe("CodexAdapterV2 post-settle continuation", () => {
           text: prompt,
         }),
       );
+      const request = yield* Effect.raceFirst(
+        Queue.take(pending),
+        harness.firstTerminal.pipe(Effect.as(undefined)),
+      );
+      assert.equal(request?.kind, "command", "managed lowering must request approval");
+      yield* harness.runtime.respondToRuntimeRequest({
+        requestId: request!.id,
+        decision: "accept",
+      });
       yield* harness.firstTerminal;
       assert.equal(harness.terminalEvents()[0]?.status, "completed");
     }).pipe(

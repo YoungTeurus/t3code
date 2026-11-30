@@ -17,6 +17,8 @@ it.effect.each(["arc", "git"] as const)(
         Effect.provide(
           Layer.mock(VcsDriver.VcsDriver)({
             checkpoints: {
+              resolveCleanHead: () => Effect.die("unexpected clean head"),
+              captureHeadCheckpoint: () => Effect.die("unexpected head checkpoint"),
               captureCheckpoint: () => Effect.die("unexpected checkpoint"),
               hasCheckpointRef: () => Effect.die("unexpected checkpoint"),
               restoreCheckpoint: () => Effect.die("unexpected checkpoint"),

@@ -3301,7 +3301,7 @@ export const make = Effect.gen(function* () {
           detail: `Pushed ${status.branch} to ${push.upstreamBranch}, but could not record it as the branch's upstream. Set the upstream, then try again.`,
         });
       }
-      return yield* openPrFromBranch(
+      return yield* openPrFromBranch<never>(
         input.cwd,
         null,
         () => Effect.void,

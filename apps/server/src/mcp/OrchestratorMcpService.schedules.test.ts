@@ -1,3 +1,4 @@
+import * as VcsDriverRegistry from "../vcs/VcsDriverRegistry.ts";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
@@ -23,6 +24,7 @@ import type { McpInvocationScope } from "./McpInvocationContext.ts";
 import * as Mcp from "./OrchestratorMcpService.ts";
 
 const dependencies = Layer.mergeAll(
+  Layer.mock(VcsDriverRegistry.VcsDriverRegistry)({}),
   NodeCrypto.layer,
   NodeServices.layer,
   Sqlite.layerMemory,

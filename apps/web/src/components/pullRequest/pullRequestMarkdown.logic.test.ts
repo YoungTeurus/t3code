@@ -113,3 +113,17 @@ it("preserves Arcanum YFM blocks through the shipped Markdown extensions", () =>
   expect(JSON.stringify(tree)).toContain("dataYfm");
   expect(JSON.stringify(tree)).toContain("Careful");
 });
+
+it.each([false, true])("renders Arcanum math only when enabled: %s", (math) => {
+  const tree = wordsHast("{% note info %}\n\nFormula $x^2$.\n\n{% endnote %}", {
+    math,
+    breaks: false,
+    escapeHtml: false,
+    insights: false,
+    extensions: pullRequestMarkdownExtensions({
+      provider: "arcanum",
+      url: "https://a.yandex-team.ru/review/1",
+    }),
+  });
+  expect(JSON.stringify(tree).includes('"tagName":"svg"')).toBe(math);
+});

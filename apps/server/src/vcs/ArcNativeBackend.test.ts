@@ -92,6 +92,7 @@ describe("Arc native workflow backend", () => {
           viaPushRemote: false,
         });
         const remote = yield* backend.statusDetailsRemote!(root, { refreshUpstream: false });
+        assert.isTrue(remote.hasPrimaryRemote);
         assert.equal(
           (yield* backend.removeWorktree!({ cwd: root, path: `${root}/other` }).pipe(Effect.result))
             ._tag,

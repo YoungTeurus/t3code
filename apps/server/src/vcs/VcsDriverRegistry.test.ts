@@ -238,3 +238,41 @@ describe("VcsDriverRegistry", () => {
     }),
   );
 });
+
+it.effect.each(["git", "arc"] as const)(
+  "keeps Git-only hook and poll operations on Git: %s",
+  (kind) =>
+    Effect.gen(function* () {
+      let calls = 0;
+      const backend = yield* makeVcsBackend.pipe(
+        Effect.provide(
+          Layer.mergeAll(
+            Layer.mock(VcsDriverRegistry.VcsDriverRegistry)({
+              resolve: () => Effect.succeed({ kind } as never),
+            }),
+            Layer.mock(GitVcsDriver.GitVcsDriver)({
+              pushHooks: () =>
+                Effect.sync(() => {
+                  calls++;
+                  return null;
+                }),
+              readStatusRefreshRefs: () =>
+                Effect.sync(() => {
+                  calls++;
+                  return "refs";
+                }),
+              readStatusPoll: () =>
+                Effect.sync(() => {
+                  calls++;
+                  return null;
+                }),
+            }),
+          ),
+        ),
+      );
+      assert.isNull(yield* backend.pushHooks("/repo"));
+      assert.equal(yield* backend.readStatusRefreshRefs("/repo"), kind === "git" ? "refs" : null);
+      assert.isNull(yield* backend.readStatusPoll("/repo", "main", false));
+      assert.equal(calls, kind === "git" ? 3 : 0);
+    }),
+);

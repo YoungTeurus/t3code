@@ -127,6 +127,8 @@ it.layer(layerTest, { excludeTestServices: true })("WorkspaceEntries", (it) => {
         Effect.provide(
           Layer.mock(VcsDriver.VcsDriver)({
             checkpoints: {
+              resolveCleanHead: () => Effect.die("unexpected clean head"),
+              captureHeadCheckpoint: () => Effect.die("unexpected head checkpoint"),
               captureCheckpoint: () => Effect.die("unexpected checkpoint"),
               hasCheckpointRef: () => Effect.die("unexpected checkpoint"),
               restoreCheckpoint: () => Effect.die("unexpected checkpoint"),
@@ -238,6 +240,8 @@ it.layer(layerTest, { excludeTestServices: true })("WorkspaceEntries", (it) => {
           Layer.mock(VcsDriver.VcsDriver)({
             workspaceSearch: null,
             checkpoints: {
+              resolveCleanHead: () => Effect.die("unexpected clean head"),
+              captureHeadCheckpoint: () => Effect.die("unexpected head checkpoint"),
               captureCheckpoint: () => Effect.die("unexpected checkpoint capture"),
               hasCheckpointRef: () => Effect.die("unexpected checkpoint lookup"),
               restoreCheckpoint: () => Effect.die("unexpected checkpoint restore"),

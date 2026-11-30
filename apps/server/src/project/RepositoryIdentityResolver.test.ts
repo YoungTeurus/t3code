@@ -1,3 +1,6 @@
+import * as VcsDriverRegistry from "../vcs/VcsDriverRegistry.ts";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
+import * as HostProcess from "@t3tools/shared/HostProcess";
 // @effect-diagnostics nodeBuiltinImport:off - realpathSync.native resolves Windows 8.3 short names, which the Effect realPath does not.
 import * as NodeFS from "node:fs";
 import * as NodeServices from "@effect/platform-node/NodeServices";
@@ -16,7 +19,12 @@ import * as Layer from "effect/Layer";
 const gitResolverLayer = Layer.effect(
   RepositoryIdentityResolver.RepositoryIdentityResolver,
   RepositoryIdentityResolver.make(),
-).pipe(Layer.provide(ProcessRunner.layer));
+).pipe(
+  Layer.provide(ProcessRunner.layer),
+  Layer.provide(
+    Layer.mock(VcsDriverRegistry.VcsDriverRegistry)({ detect: () => Effect.succeed(null) }),
+  ),
+);
 
 const normalizePathSeparators = (value: string) => value.replaceAll("\\", "/");
 const normalizeResolvedPath = (value: string) => normalizePathSeparators(value);
@@ -194,7 +202,7 @@ it.layer(NodeServices.layer)("RepositoryIdentityResolverLive", (it) => {
       expect(shorthandIdentity?.canonicalKey).toBe("github.com/t3tools/t3code");
       expect(shorthandIdentity?.provider).toBe("github");
       expect(shorthandIdentity?.locator.remoteUrl).toBe("https://github.com/T3Tools/t3code.git");
-    }).pipe(Effect.provide(RepositoryIdentityResolver.layer)),
+    }).pipe(Effect.provide(gitResolverLayer)),
   );
 
   it.effect("keeps a literal .git in an Azure DevOps repository name", () =>
@@ -288,7 +296,7 @@ it.layer(NodeServices.layer)("RepositoryIdentityResolverLive", (it) => {
       expect(identity?.locator.remoteUrl).toBe("https://github.com/T3Tools/t3code.git");
       expect(identity?.origin?.remoteUrl).toBe("https://github.com/me/t3code.git");
       expect(JSON.stringify(identity)).not.toContain("secret");
-    }).pipe(Effect.provide(RepositoryIdentityResolver.layer)),
+    }).pipe(Effect.provide(gitResolverLayer)),
   );
 
   it.effect.each(["repo", "repo ", ...lineBreakSuffixes.map((suffix) => `repo${suffix}`)])(

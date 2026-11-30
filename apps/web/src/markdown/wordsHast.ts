@@ -31,7 +31,10 @@ export interface MarkdownExtensions {
    * sequence stays, so the bubble shows what the composer showed.
    */
   readonly userMessage?: boolean;
-  readonly parse?: (source: string) => Root;
+  readonly parse?: (
+    source: string,
+    options: { readonly math: boolean; readonly breaks: boolean },
+  ) => Root;
   /** Spaces typed at the start of a line show, as the composer showed them (keepLeadingWhitespace). */
   readonly leadingWhitespace?: boolean;
   /** A saved file's Markdown, which must not load URLs or act: links, images and HTML are text. */
@@ -1168,6 +1171,43 @@ function makeInert(node: Root | Element) {
 }
 
 /** ChatMarkdown's sanitized hast for `text`, rendered by Words. */
+function renderParsedMath(tree: Root, options: RenderOptions) {
+  const svgIn = (node: Root | Element): Element | undefined => {
+    for (const child of node.children) {
+      if (child.type !== "element") continue;
+      if (child.tagName === "svg") return child;
+      const svg = svgIn(child);
+      if (svg) return svg;
+    }
+  };
+  const visit = (node: Root | Element) => {
+    for (let index = 0; index < node.children.length; index++) {
+      const child = node.children[index]!;
+      if (child.type !== "element") continue;
+      const code = child.tagName === "pre" ? child.children[0] : child;
+      const classes =
+        code?.type === "element" && code.tagName === "code" ? code.properties.className : undefined;
+      if (
+        code?.type === "element" &&
+        code.tagName === "code" &&
+        Array.isArray(classes) &&
+        classes.some(
+          (name) => name === "math-inline" || name === "math-display" || name === "language-math",
+        )
+      ) {
+        const tex = code.children.map((part) => (part.type === "text" ? part.value : "")).join("");
+        const svg = svgIn(parse(child.tagName === "pre" ? `$$\n${tex}\n$$` : `$${tex}$`, options));
+        if (svg) {
+          node.children[index] = svg;
+          continue;
+        }
+      }
+      visit(child);
+    }
+  };
+  visit(tree);
+}
+
 export function wordsHast(text: string, options: WordsHastOptions): Root {
   const { extensions } = options;
   const renderOptions: RenderOptions = {
@@ -1187,7 +1227,9 @@ export function wordsHast(text: string, options: WordsHastOptions): Root {
   };
   const insights = options.insights ? insightSource(text, renderOptions) : null;
   const source = insights?.source ?? text;
-  const tree = insights?.tree ?? extensions.parse?.(source) ?? parse(source, renderOptions);
+  const tree =
+    insights?.tree ?? extensions.parse?.(source, options) ?? parse(source, renderOptions);
+  if (extensions.parse && options.math) renderParsedMath(tree, renderOptions);
   const walk: Walk = {
     render: (markdown, indent) =>
       parse(markdown, {

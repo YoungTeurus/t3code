@@ -5081,6 +5081,7 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
   it.effect.each([
     // The agent's merge of #19 needs no wake, but its command did not close #20.
     { name: "completed", status: "completed", wakes: ["#20: closed, stopped watching"] },
+    { name: "waiting", status: "completed", wakes: [] },
     // A merge command that failed ended nothing itself.
     {
       name: "failed",
@@ -5103,6 +5104,7 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
     "ends a watch without a wake when the thread's own agent merged it ($name)",
     ({ name: key, status: ended, wakes: expected, ...result }) =>
       Effect.gen(function* () {
+        const triggerWaiting = key === "waiting";
         const orchestrator = yield* Orchestrator.OrchestratorV2;
         const threadId = ThreadId.make(`runtime-pull-request-watch-own-merge-${key}`);
         const projectId = ProjectId.make(`pr-watch-own-merge-${key}-project`);
@@ -5127,7 +5129,8 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
           branch: null,
           worktreePath: null,
         });
-        for (const number of [19, 20]) {
+        const watched = triggerWaiting ? [19] : [19, 20];
+        for (const number of watched) {
           yield* orchestrator.dispatch({
             type: "thread.pull-request.watch",
             commandId: CommandId.make(`pr-watch-own-merge-${key}-start-${number}`),
@@ -5229,10 +5232,10 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
           }));
         const reactor = yield* PullRequestWatchReactor.make.pipe(Effect.provide(host));
         const worker = yield* EffectWorker.OrchestrationEffectWorkerV2;
+        if (triggerWaiting) yield* waitForPrEvent(threadId);
         yield* reactor.start();
         // The first sweep has read both as open, and has not recorded that yet.
-        yield* Queue.take(detailReads);
-        yield* Queue.take(detailReads);
+        yield* Effect.forEach(watched, () => Queue.take(detailReads));
 
         // While the agent merges #19, someone else closes #20.
         yield* PubSub.publish(agentEvents, yield* command("running"));
@@ -5242,8 +5245,7 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
         yield* PubSub.publish(agentEvents, yield* command(ended));
         yield* Deferred.await(agentRead);
         yield* TestClock.adjust("1 second");
-        yield* Queue.take(detailReads);
-        yield* Queue.take(detailReads);
+        yield* Effect.forEach(watched, () => Queue.take(detailReads));
         // A sweep waits for that read to finish.
         yield* reactor.sweep;
         yield* worker.drain();
@@ -5253,6 +5255,7 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
           "messages",
         ])).messages.flatMap((message) => message.notification?.summary ?? []);
         assert.sameMembers(wakes, [...expected]);
+        if (triggerWaiting) assert.isNull(thread?.triggerWait ?? null);
       }),
   );
 

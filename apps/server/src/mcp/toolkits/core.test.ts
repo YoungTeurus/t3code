@@ -154,12 +154,7 @@ it.effect("checks capability through the production registration", () =>
 );
 
 it.effect("lets an agent configure a thread dependency", () => {
-  const commands: Array<{
-    readonly type: string;
-    readonly targetThreadId?: string;
-    readonly until?: string;
-    readonly expectedDependencyId?: string | undefined;
-  }> = [];
+  const commands: OrchestrationV2ServerCommand[] = [];
   return Effect.gen(function* () {
     const server = yield* McpServer.McpServer;
     const result = yield* server

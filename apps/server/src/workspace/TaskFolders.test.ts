@@ -1516,3 +1516,23 @@ it.live("leaves an approved layout command unrun when policy turns layout comman
     },
   ),
 );
+
+it.live("keeps Arc projects with tracked Git repositories on their native isolation path", () =>
+  withState((state) =>
+    Effect.gen(function* () {
+      const { fileSystem, path, tmp, repository } = yield* fixture;
+      const root = path.join(tmp, "arc");
+      const projectRoot = path.join(root, "project");
+      const git = yield* repository("arc/project/tools");
+      yield* fileSystem.makeDirectory(path.join(root, ".arc"));
+      state.workspaceRoot = projectRoot;
+      state.trackedFolders = tracked(git);
+      const folders = yield* TaskFolders.TaskFolders;
+      assert.isNull(yield* folders.plan({ projectId }));
+      const refusal = yield* folders
+        .plan({ projectId, repositories: [{ path: git }] })
+        .pipe(Effect.flip);
+      assert.include(refusal.detail, "Arc");
+    }),
+  ),
+);
