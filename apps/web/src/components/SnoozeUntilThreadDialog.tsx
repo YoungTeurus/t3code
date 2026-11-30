@@ -1,3 +1,4 @@
+import { T, useGT } from "gt-react";
 import { useEffect, useId, useState } from "react";
 import { CheckIcon, SearchIcon } from "lucide-react";
 import { create } from "zustand";
@@ -63,6 +64,8 @@ function isSettled(thread: ReturnType<typeof useThreadShells>[number]) {
 }
 
 function Picker({ request }: { readonly request: Request }) {
+  const translateCopy = useGT();
+
   const id = useId();
   const [query, setQuery] = useState("");
   const [includeSettled, setIncludeSettled] = useState(false);
@@ -100,9 +103,11 @@ function Picker({ request }: { readonly request: Request }) {
     >
       <DialogPopup className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>Snooze until another thread</DialogTitle>
+          <DialogTitle>
+            <T>Snooze until another thread</T>
+          </DialogTitle>
           <DialogDescription>
-            Choose a thread on this environment and the event to wait for.
+            <T>Choose a thread on this environment and the event to wait for.</T>
           </DialogDescription>
         </DialogHeader>
         <DialogPanel>
@@ -111,9 +116,9 @@ function Picker({ request }: { readonly request: Request }) {
               {search.isPending ? <Spinner aria-hidden /> : <SearchIcon aria-hidden />}
             </InputGroupAddon>
             <InputGroupInput
-              aria-label="Search threads"
+              aria-label={translateCopy("Search threads")}
               autoFocus
-              placeholder="Search threads or projects"
+              placeholder={translateCopy("Search threads or projects")}
               type="search"
               value={query}
               onChange={(event) => setQuery(event.target.value)}
@@ -122,10 +127,10 @@ function Picker({ request }: { readonly request: Request }) {
           <div className="flex flex-col gap-2">
             <div className="flex items-center justify-between gap-3">
               <span id={`${id}-threads`} className="text-xs font-medium text-muted-foreground">
-                Thread
+                <T>Thread</T>
               </span>
               <label className="flex cursor-pointer items-center gap-2 text-xs text-muted-foreground">
-                Include settled threads
+                <T>Include settled threads</T>
                 <Switch size="sm" checked={includeSettled} onCheckedChange={setIncludeSettled} />
               </label>
             </div>
@@ -136,7 +141,9 @@ function Picker({ request }: { readonly request: Request }) {
             >
               {candidates.length === 0 ? (
                 <p className="px-3 py-6 text-center text-sm text-muted-foreground">
-                  {query.trim() ? "No matching threads." : "No other threads to wait for."}
+                  {query.trim()
+                    ? translateCopy("No matching threads.")
+                    : translateCopy("No other threads to wait for.")}
                 </p>
               ) : (
                 candidates.map((thread) => {
@@ -159,7 +166,7 @@ function Picker({ request }: { readonly request: Request }) {
                       </span>
                       {isSettled(thread) ? (
                         <Badge variant="secondary" size="sm">
-                          Settled
+                          <T>Settled</T>
                         </Badge>
                       ) : null}
                       <CheckIcon
@@ -174,7 +181,7 @@ function Picker({ request }: { readonly request: Request }) {
           </div>
           <div className="flex flex-col gap-2">
             <span id={`${id}-until`} className="text-xs font-medium text-muted-foreground">
-              Wake when it
+              <T>Wake when it</T>
             </span>
             <ToggleGroup
               aria-labelledby={`${id}-until`}
@@ -185,19 +192,23 @@ function Picker({ request }: { readonly request: Request }) {
                 if (value === "settled" || value === "completed") setUntil(value);
               }}
             >
-              <Toggle value="settled">Settled</Toggle>
-              <Toggle value="completed">Successful run</Toggle>
+              <Toggle value="settled">
+                <T>Settled</T>
+              </Toggle>
+              <Toggle value="completed">
+                <T>Successful run</T>
+              </Toggle>
             </ToggleGroup>
           </div>
           {target != null && isSettled(target) && until === "settled" ? (
             <p role="alert" className="text-sm text-destructive">
-              This thread is already settled. Choose another thread or event.
+              <T>This thread is already settled. Choose another thread or event.</T>
             </p>
           ) : null}
         </DialogPanel>
         <DialogFooter>
           <Button type="button" variant="outline" onClick={() => finish(null)}>
-            Cancel
+            <T>Cancel</T>
           </Button>
           <Button
             type="button"
@@ -214,7 +225,7 @@ function Picker({ request }: { readonly request: Request }) {
                 });
             }}
           >
-            Snooze
+            <T>Snooze</T>
           </Button>
         </DialogFooter>
       </DialogPopup>

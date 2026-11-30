@@ -1,3 +1,4 @@
+import { useGT, T } from "gt-react-native";
 import { useAtomValue } from "@effect/atom-react";
 import { issueStateLabel, issueTransitions } from "@t3tools/client-runtime/pull-request-review";
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
@@ -27,6 +28,8 @@ export function PullRequestIssueActions(props: {
   readonly canResolve: boolean;
   readonly onChanged: () => void;
 }) {
+  const translateCopy = useGT();
+
   const target = pullRequestTarget(props.params);
   const connected = usePullRequestConnected(target.environmentId);
   const canWrite = useAtomValue(
@@ -51,8 +54,8 @@ export function PullRequestIssueActions(props: {
     if (response._tag === "Failure") {
       const cause = squashAtomCommandFailure(response);
       Dialog.alert(
-        "Couldn't update the issue",
-        cause instanceof Error ? cause.message : "Try again.",
+        translateCopy("Couldn't update the issue"),
+        cause instanceof Error ? cause.message : translateCopy("Try again."),
       );
       return;
     }
@@ -100,7 +103,9 @@ export function PullRequestCommentIssue(props: {
     );
   }
   return comment.threadId !== undefined && comment.threadId !== comment.id ? (
-    <Text className="text-2xs text-foreground-muted">Reply in a thread</Text>
+    <Text className="text-2xs text-foreground-muted">
+      <T>Reply in a thread</T>
+    </Text>
   ) : null;
 }
 
@@ -111,12 +116,16 @@ export function PullRequestIssueToggle(props: {
   readonly disabled?: boolean;
   readonly onValueChange: (value: boolean) => void;
 }) {
+  const translateCopy = useGT();
+
   if (props.pr?.capabilities.review.issues !== true) return null;
   return (
     <View className="flex-row items-center justify-between gap-3 px-4">
-      <Text className="text-sm text-foreground">Raise as an issue</Text>
+      <Text className="text-sm text-foreground">
+        <T>Raise as an issue</T>
+      </Text>
       <ThemedSwitch
-        accessibilityLabel="Raise as an issue"
+        accessibilityLabel={translateCopy("Raise as an issue")}
         disabled={props.disabled}
         value={props.value}
         onValueChange={props.onValueChange}

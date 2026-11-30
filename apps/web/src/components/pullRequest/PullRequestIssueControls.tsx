@@ -1,3 +1,4 @@
+import { useGT, T } from "gt-react";
 import { useAtomValue } from "@effect/atom-react";
 import { issueStateLabel, issueTransitions } from "@t3tools/client-runtime/pull-request-review";
 import type {
@@ -65,6 +66,8 @@ export function PullRequestIssueActions({
   className?: string;
   onDone: () => void;
 }) {
+  const translateCopy = useGT();
+
   const canWrite = useAtomValue(
     pullRequestEnvironment.setThreadResolution.permissionAtom(environmentId),
   );
@@ -82,7 +85,7 @@ export function PullRequestIssueActions({
     });
     setRunning(false);
     if (result._tag === "Failure") {
-      toastManager.add({ type: "error", title: "The issue could not be updated" });
+      toastManager.add({ type: "error", title: translateCopy("The issue could not be updated") });
       return;
     }
     onDone();
@@ -136,7 +139,7 @@ export function PullRequestCommentIssue({
   return comment.threadId !== undefined && comment.threadId !== comment.id ? (
     <span className="inline-flex shrink-0 items-center gap-1 text-2xs text-muted-foreground">
       <CornerDownRightIcon aria-hidden className="size-3" />
-      Reply in a thread
+      <T>Reply in a thread</T>
     </span>
   ) : null;
 }
@@ -161,7 +164,7 @@ export function PullRequestIssueToggle({
         disabled={disabled}
         onCheckedChange={(next) => onCheckedChange(next === true)}
       />
-      Raise as an issue
+      <T>Raise as an issue</T>
     </label>
   );
 }

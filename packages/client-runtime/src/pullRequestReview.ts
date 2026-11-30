@@ -1,3 +1,5 @@
+import { mFallback, msg } from "gt-i18n";
+import type { MFunctionType } from "gt-i18n/types";
 import type {
   PullRequestIssueState,
   PullRequestCheckAction,
@@ -54,13 +56,14 @@ export const issueStateLabel = (state: PullRequestIssueState): string => ISSUE_S
 /** The states an issue can move to from `state`, each with its button label. */
 export function issueTransitions(
   state: PullRequestIssueState,
+  resolve: MFunctionType = mFallback,
 ): ReadonlyArray<{ readonly state: PullRequestIssueState; readonly label: string }> {
   return state === "open"
     ? [
-        { state: "resolved", label: "Resolve" },
-        { state: "dropped", label: "Drop" },
+        { state: "resolved", label: resolve(msg("Resolve")) },
+        { state: "dropped", label: resolve(msg("Drop")) },
       ]
-    : [{ state: "open", label: "Reopen" }];
+    : [{ state: "open", label: resolve(msg("Reopen")) }];
 }
 
 interface ThreadMember {

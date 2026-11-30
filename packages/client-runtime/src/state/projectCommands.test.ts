@@ -46,12 +46,15 @@ const PROJECT = {
   workspaceRoot: "/scratch",
 } as EnvironmentProject;
 
-const makeHarness = Effect.fn("TestProjectCommands.makeHarness")(function* () {
+const makeHarness = Effect.fn("TestProjectCommands.makeHarness")(function* (
+  searchKind: "file" | "directory" = "file",
+) {
   const metadataRequests: string[][] = [];
   const file = { byteLength: 5 };
   const readResponse = {
     wait: Effect.void as Effect.Effect<void, ProjectReadFileError>,
     missing: false,
+    contents: "old",
   };
   const supervisor = EnvironmentSupervisor.EnvironmentSupervisor.of({
     target: new BearerConnectionTarget({
@@ -65,7 +68,7 @@ const makeHarness = Effect.fn("TestProjectCommands.makeHarness")(function* () {
           [WS_METHODS.projectsEnsureScratch]: () => Effect.succeed({ projectId: PROJECT_ID }),
           [WS_METHODS.projectsSearchEntries]: (input: { cwd: string }) =>
             Effect.succeed({
-              entries: [{ path: "foo", kind: "file" as const }],
+              entries: [{ path: "foo", kind: searchKind }],
               truncated: false,
               ...(input.cwd === "/indexed" ? { source: { index: "repo/main" } } : {}),
             }),
@@ -82,7 +85,12 @@ const makeHarness = Effect.fn("TestProjectCommands.makeHarness")(function* () {
                       truncated: false,
                       exists: false,
                     }
-                  : { relativePath: "foo", byteLength, contents: "old", truncated: false },
+                  : {
+                      relativePath: "foo",
+                      byteLength,
+                      contents: readResponse.contents,
+                      truncated: false,
+                    },
               );
             }),
           [WS_METHODS.projectsWriteFile]: () =>
@@ -146,10 +154,41 @@ const makeHarness = Effect.fn("TestProjectCommands.makeHarness")(function* () {
       permissions: [AuthFilesystemWriteScope],
     }),
   );
-  const openScratch = Effect.promise(() =>
+  const openScratch = Effect.exit(
     commands.openScratch.run(registry, { environmentId: ENVIRONMENT_ID, input: {} }),
   );
   return { registry, storedProject, openScratch, commands, metadataRequests, readResponse };
+});
+
+describe("readFile", () => {
+  it.effect("reads the file afresh when it is reopened after another client changed it", () =>
+    Effect.gen(function* () {
+      const h = yield* makeHarness();
+      const query = h.commands.readFile({
+        environmentId: ENVIRONMENT_ID,
+        input: { cwd: "/repo", relativePath: "foo" },
+      });
+      // Stale-while-revalidate refreshes from a task on the registry scheduler;
+      // queue behind it so the read sees the revalidation instead of racing it.
+      const afterScheduledTasks = Effect.callback<void>((resume) => {
+        h.registry.schedulerAsync.makeDispatcher().scheduleTask(() => resume(Effect.void), 0);
+      });
+      const readContents = afterScheduledTasks.pipe(
+        Effect.andThen(AtomRegistry.getResult(h.registry, query, { suspendOnWaiting: true })),
+        Effect.map((result) => result.contents),
+      );
+
+      const closeFile = h.registry.mount(query);
+      expect(yield* readContents).toBe("old");
+      closeFile();
+      yield* afterScheduledTasks;
+
+      // Saved on another device; this client did not write it.
+      h.readResponse.contents = "saved elsewhere";
+      h.registry.mount(query);
+      expect(yield* readContents).toBe("saved elsewhere");
+    }),
+  );
 });
 
 describe("writeFile metadata", () => {
@@ -313,7 +352,7 @@ describe("writeFile metadata", () => {
         { suspendOnWaiting: true },
       ).pipe(Effect.forkChild);
       yield* Deferred.await(started);
-      const write = yield* Effect.promise(() =>
+      const write = yield* Effect.exit(
         h.commands.writeFile.run(h.registry, {
           environmentId: ENVIRONMENT_ID,
           input: { cwd: "/repo", relativePath: "foo", contents: "new" },
@@ -348,7 +387,7 @@ describe("writeFile metadata", () => {
         { kind: "file", byteLength: 5 },
         { kind: "file", byteLength: 5 },
       ]);
-      const result = yield* Effect.promise(() =>
+      const result = yield* Effect.exit(
         h.commands.writeFile.run(h.registry, {
           environmentId: ENVIRONMENT_ID,
           input: { cwd: "/repo", relativePath: "./foo", contents: "new" },
@@ -370,26 +409,33 @@ describe("writeFile metadata", () => {
 });
 
 describe("searchEntries metadata", () => {
-  it.effect("seeds kinds from a local search but not from a server index's", () =>
-    Effect.gen(function* () {
-      const h = yield* makeHarness();
-      for (const cwd of ["/local", "/indexed"]) {
-        yield* AtomRegistry.getResult(
-          h.registry,
-          h.commands.searchEntries({
-            environmentId: ENVIRONMENT_ID,
-            input: { cwd, query: "foo", limit: 10 },
-          }),
-          { suspendOnWaiting: true },
+  it.effect.each(["file", "directory"] as const)(
+    "seeds only local directory metadata for %s entries",
+    (kind) =>
+      Effect.gen(function* () {
+        const h = yield* makeHarness(kind);
+        for (const cwd of ["/local", "/indexed"]) {
+          yield* AtomRegistry.getResult(
+            h.registry,
+            h.commands.searchEntries({
+              environmentId: ENVIRONMENT_ID,
+              input: { cwd, query: "foo", limit: 10 },
+            }),
+            { suspendOnWaiting: true },
+          );
+          yield* AtomRegistry.getResult(
+            h.registry,
+            h.commands.fileMetadata({
+              environmentId: ENVIRONMENT_ID,
+              input: { path: `${cwd}/foo` },
+            }),
+            { suspendOnWaiting: true },
+          );
+        }
+        expect(h.metadataRequests).toEqual(
+          kind === "directory" ? [["/indexed/foo"]] : [["/local/foo"], ["/indexed/foo"]],
         );
-        yield* AtomRegistry.getResult(
-          h.registry,
-          h.commands.fileMetadata({ environmentId: ENVIRONMENT_ID, input: { path: `${cwd}/foo` } }),
-          { suspendOnWaiting: true },
-        );
-      }
-      expect(h.metadataRequests).toEqual([["/indexed/foo"]]);
-    }).pipe(Effect.scoped),
+      }).pipe(Effect.scoped),
   );
 });
 

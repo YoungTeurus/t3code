@@ -66,6 +66,8 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("GitWorkflowServi
           Layer.mock(VcsDriver.VcsDriver)({
             backend,
             checkpoints: {
+              resolveCleanHead: () => Effect.die("unexpected clean head"),
+              captureHeadCheckpoint: () => Effect.die("unexpected head checkpoint"),
               captureCheckpoint: unexpectedCheckpoint,
               hasCheckpointRef: unexpectedCheckpoint,
               restoreCheckpoint: unexpectedCheckpoint,
@@ -151,6 +153,29 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("GitWorkflowServi
             ),
           ),
           Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
+        ),
+      ),
+    ),
+  );
+
+  it.effect("reads no HEAD path from a removed worktree without spawning Git", () =>
+    Effect.gen(function* () {
+      const fileSystem = yield* FileSystem.FileSystem;
+      const parent = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-removed-wt-" });
+      const removed = `${parent}/removed`;
+      const workflow = yield* GitWorkflowService.GitWorkflowService;
+      assert.strictEqual(yield* workflow.headPath(removed), null);
+    }).pipe(
+      Effect.scoped,
+      Effect.provide(
+        GitWorkflowService.layer.pipe(
+          Layer.provide(Layer.mock(VcsDriverRegistry.VcsDriverRegistry)({})),
+          Layer.provide(Layer.mock(GitManager.GitManager)({})),
+          Layer.provide(
+            Layer.mock(GitVcsDriver.GitVcsDriver)({
+              execute: (input) => Effect.die(`spawned Git in ${input.cwd}`),
+            }),
+          ),
         ),
       ),
     ),

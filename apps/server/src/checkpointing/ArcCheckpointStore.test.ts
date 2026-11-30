@@ -119,7 +119,8 @@ describe("Arc checkpoints", () => {
             ._tag,
           "Failure",
         );
-        yield* store.captureCheckpoint({ cwd, checkpointRef: ref });
+        assert.isNull(yield* store.resolveCleanHead(cwd));
+        assert.isNull(yield* store.captureCheckpoint({ cwd, checkpointRef: ref }));
         assert.isTrue(yield* store.hasCheckpointRef({ cwd, checkpointRef: ref }));
         const second = CheckpointRef.make("refs/t3/checkpoints/arc-test-2");
         yield* store.captureCheckpoint({ cwd, checkpointRef: second });

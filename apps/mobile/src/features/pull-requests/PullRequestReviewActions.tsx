@@ -1,3 +1,4 @@
+import { T } from "gt-react-native";
 import { useAtomValue } from "@effect/atom-react";
 import { reviewActionConfirmation } from "@t3tools/client-runtime/pull-request-review";
 import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
@@ -33,7 +34,9 @@ export function PullRequestReviewActions(props: {
 
   return (
     <View className="gap-1.5">
-      <Text className="px-4 text-xs text-foreground-muted">More decisions</Text>
+      <Text className="px-4 text-xs text-foreground-muted">
+        <T>More decisions</T>
+      </Text>
       <View className="overflow-hidden rounded-[20px] bg-grouped-card">
         {actions.map((action) => {
           const reason = !connected

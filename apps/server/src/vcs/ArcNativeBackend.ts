@@ -120,6 +120,7 @@ export const makeArcNativeBackend = Effect.fn("ArcNativeBackend.make")(function*
       branch: ctx.branch,
       upstreamRef: ctx.upstream,
       hasUpstream: ctx.upstream !== null,
+      hasPrimaryRemote: true,
       aheadCount: ahead.length,
       behindCount: behind.length,
       aheadOfDefaultCount: defaultAhead.length,

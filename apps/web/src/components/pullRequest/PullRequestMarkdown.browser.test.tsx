@@ -1,3 +1,4 @@
+import { createChatMarkdownParser } from "@t3tools/shared/markdownPipeline";
 import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
 import { type AssetResource, EnvironmentId } from "@t3tools/contracts";
 import type { PluggableList } from "unified";
@@ -32,7 +33,7 @@ async function renderBody(
 ) {
   const { repository = null, text = "first line\nsecond line", ...props } = options;
   const context = {
-    remarkPlugins: [],
+    extensions: {},
     lineBreaks: sourceControlClients.get(host).hardLineBreaks ?? false,
     threadRef: null,
     repository,
@@ -109,7 +110,7 @@ function markdown(
   return (
     <PullRequestMarkdownContext
       value={{
-        remarkPlugins,
+        extensions: { parse: createChatMarkdownParser(remarkPlugins) },
         lineBreaks: sourceControlClients.get(provider ?? "unknown").hardLineBreaks ?? false,
         threadRef: null,
         repository: null,
@@ -136,9 +137,10 @@ it("opens the Arcanum ai cut and renders its child Markdown", async () => {
   expect(cut.getAttribute("data-markdown-details-open")).toBe("false");
   await userEvent.click(screen.getByText("ai", { exact: true }));
   await expect.element(screen.getByText("launcher", { exact: true })).toBeVisible();
-  expect(cut.querySelector("strong")?.textContent).toBe("launcher");
-  expect(cut.querySelector("code")?.textContent).toBe("dev/recco");
-  expect(cut.querySelectorAll("li")).toHaveLength(2);
+  const openedCut = screen.container.querySelector("[data-markdown-details]")!;
+  expect(openedCut.querySelector("strong")?.textContent).toBe("launcher");
+  expect(openedCut.querySelector("code")?.textContent).toBe("dev/recco");
+  expect(openedCut.querySelectorAll("li")).toHaveLength(2);
   expect(screen.container.textContent).not.toContain("{% cut");
 });
 

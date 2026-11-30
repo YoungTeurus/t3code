@@ -145,7 +145,7 @@ const WorkflowStopTool = Tool.make("t3_workflow_stop", {
 
 const TriggerWaitTool = Tool.make("t3_trigger_wait", {
   description:
-    "Leave this top-level thread in Working / Waiting after this turn succeeds, without keeping the model running. Use when authorized work is blocked on an external event and an enabled scheduled task or webhook is bound to this thread. Not for human input: ask a question or request approval instead. Supply a short reason. Then finish your turn. Any incoming message or trigger clears the wait; opening the chat does not. After a check with no change, call again to wait further. Stop clears waiting only; schedules and webhooks stay enabled. Does not create a trigger or wait inside this tool.",
+    "Mark this top-level thread Working / Waiting after this turn succeeds, without keeping the model running. For authorized work awaiting an external event; requires an active native PR watch or enabled bound schedule/webhook. Starting a watch does not register waiting. Give a short reason, then finish your turn. Messages/events clear waiting; opening the chat does not. Call again after handling an event if work still waits. For human input, ask a question or request approval. Stop clears waiting; watches and automations stay enabled. Does not create a trigger or block this tool.",
   parameters: Schema.Struct({ reason: TrimmedNonEmptyString.check(Schema.isMaxLength(500)) }),
   success: Schema.Struct({ waitingWhenTurnEnds: Schema.Literal(true) }),
   failure: OrchestratorMcpFailure,
@@ -157,7 +157,7 @@ const TriggerWaitTool = Tool.make("t3_trigger_wait", {
 
 const BackgroundWaitTool = Tool.make("t3_background_wait", {
   description:
-    "Keep this thread in Working while background work runs. Pass its task ID once started. Not for work left running (dev server, watcher). `waiting=false` clears. Doesn't stop tasks. Claude/OpenCode only.",
+    "Keep this thread in Working while background work runs. Pass its task ID once started. Not for work left running (dev server, watcher). `waiting=false` clears. Doesn't stop tasks.",
   parameters: Schema.Struct({
     taskIds: Schema.Array(TrimmedNonEmptyString).check(
       Schema.isMinLength(1),
@@ -177,7 +177,7 @@ const BackgroundWaitTool = Tool.make("t3_background_wait", {
   // Only marks which tasks keep the thread Working; Claude Plan mode blocks tools without this.
   .annotate(Tool.Readonly, true)
   .annotate(Tool.Destructive, false)
-  .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClients);
+  .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenWithoutBackgroundWait);
 
 const ScheduleTaskTool = Tool.make("schedule_task", {
   description:
@@ -220,7 +220,7 @@ const DeleteScheduledTaskTool = Tool.make("delete_scheduled_task", {
 
 const RequestSecretTool = Tool.make("request_secret", {
   description:
-    'Ask for one secret per single-line card; never combine values. Open it, don\'t offer it. Returns one-use `secretRef`, or `delivery: "file"` a file read only in its command, e.g. `adb pair <ip:port> "$(cat <file>)"`. Asked how: call now. Sign-in link: `url`. Pasted secret for child/script: `value`. Never from an old thread.',
+    'Ask for secrets in a private card, one value per single-line input; never combine values in one. Open it, don\'t offer it. Returns one-use `secretRef`, or `delivery: "file"` a file read only in its command, e.g. `adb pair <ip:port> "$(cat <file>)"`. Asked how: call now. Sign-in link: `url`. Pasted secret for child/script: `value`. Never from an old thread.',
   parameters: OrchestratorMcpRequestSecretInput,
   success: OrchestratorMcpRequestSecretResult,
   failure: OrchestratorMcpFailure,
@@ -362,7 +362,7 @@ const EnvironmentLinkTool = Tool.make("t3_environment_link", {
 
 const EnvironmentUnlinkTool = Tool.make("t3_environment_unlink", {
   description:
-    "Forget a linked environment. That machine's Connections list its session until revoked there.",
+    "Forget a linked environment. Its session on that machine ends too when the machine answers.",
   parameters: OrchestratorMcpEnvironmentUnlinkInput,
   success: OrchestratorMcpEnvironmentUnlinkResult,
   failure: OrchestratorMcpFailure,

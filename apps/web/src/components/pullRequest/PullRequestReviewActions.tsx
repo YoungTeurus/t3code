@@ -1,3 +1,4 @@
+import { useGT, T } from "gt-react";
 import { useAtomValue } from "@effect/atom-react";
 import { reviewActionConfirmation } from "@t3tools/client-runtime/pull-request-review";
 import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
@@ -32,6 +33,8 @@ export function PullRequestReviewActions({
   detail: PullRequestDetailView;
   onDone: () => void;
 }) {
+  const translateCopy = useGT();
+
   const canWrite = useAtomValue(
     pullRequestEnvironment.runReviewAction.permissionAtom(environmentId),
   );
@@ -68,7 +71,10 @@ export function PullRequestReviewActions({
       });
       return;
     }
-    toastManager.add({ type: "success", title: `${action.label}: done` });
+    toastManager.add({
+      type: "success",
+      title: translateCopy("{value0}: done", { value0: action.label }),
+    });
     onDone();
   };
 
@@ -76,7 +82,7 @@ export function PullRequestReviewActions({
     <div className="mt-2 flex justify-start">
       <Menu>
         <MenuTrigger render={<Button size="compact" variant="outline" disabled={pending} />}>
-          More decisions
+          <T>More decisions</T>
           <ChevronDownIcon aria-hidden />
         </MenuTrigger>
         <MenuPopup align="start">
