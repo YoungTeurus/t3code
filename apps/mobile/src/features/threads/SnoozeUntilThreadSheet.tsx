@@ -1,3 +1,4 @@
+import { T, useGT } from "gt-react-native";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 import type { ThreadId } from "@t3tools/contracts";
 import { useState } from "react";
@@ -16,6 +17,8 @@ export function SnoozeUntilThreadSheet(props: {
     expectedDependencyId?: string,
   ) => void;
 }) {
+  const translateCopy = useGT();
+
   const [dependency] = useState(props.thread.snoozeDependency ?? null);
   const [query, setQuery] = useState("");
   const [includeSettled, setIncludeSettled] = useState(false);
@@ -53,13 +56,13 @@ export function SnoozeUntilThreadSheet(props: {
       <View className="flex-1 items-center justify-center bg-backdrop px-6">
         <View className="max-h-[80%] w-full max-w-md rounded-3xl bg-screen p-6">
           <AppText accessibilityRole="header" className="text-xl font-t3-semibold">
-            Snooze until another thread
+            <T>Snooze until another thread</T>
           </AppText>
           <TextInput
-            accessibilityLabel="Search threads"
+            accessibilityLabel={translateCopy("Search threads")}
             value={query}
             onChangeText={setQuery}
-            placeholder="Search threads or projects"
+            placeholder={translateCopy("Search threads or projects")}
             className="min-h-12 rounded-xl bg-subtle px-3 text-foreground"
           />
           <Pressable
@@ -67,7 +70,10 @@ export function SnoozeUntilThreadSheet(props: {
             accessibilityState={{ checked: includeSettled }}
             onPress={() => setIncludeSettled(!includeSettled)}
           >
-            <AppText>{includeSettled ? "☑" : "☐"} Include settled threads</AppText>
+            <AppText>
+              {includeSettled ? "☑" : "☐"}
+              <T> Include settled threads</T>
+            </AppText>
           </Pressable>
           <ScrollView className="max-h-64" keyboardShouldPersistTaps="handled">
             {candidates.map((thread) => (
@@ -81,7 +87,7 @@ export function SnoozeUntilThreadSheet(props: {
                 <AppText>
                   {thread.title} · {names.get(thread.projectId) ?? ""}
                   {thread.settledOverride === "settled" || thread.settledAt != null
-                    ? " · Settled"
+                    ? translateCopy(" · Settled")
                     : ""}
                 </AppText>
               </Pressable>
@@ -92,22 +98,28 @@ export function SnoozeUntilThreadSheet(props: {
             accessibilityState={{ checked: until === "settled" }}
             onPress={() => setUntil("settled")}
           >
-            <AppText>Settled</AppText>
+            <AppText>
+              <T>Settled</T>
+            </AppText>
           </Pressable>
           <Pressable
             accessibilityRole="radio"
             accessibilityState={{ checked: until === "completed" }}
             onPress={() => setUntil("completed")}
           >
-            <AppText>Successful run</AppText>
+            <AppText>
+              <T>Successful run</T>
+            </AppText>
           </Pressable>
           {target != null &&
           (target.settledOverride === "settled" || target.settledAt != null) &&
           until === "settled" ? (
-            <AppText>This thread is already settled. Choose another thread or event.</AppText>
+            <AppText>
+              <T>This thread is already settled. Choose another thread or event.</T>
+            </AppText>
           ) : null}
           <Button
-            label="Snooze"
+            label={translateCopy("Snooze")}
             disabled={invalid}
             onPress={() => {
               if (selected !== null)
@@ -120,7 +132,7 @@ export function SnoozeUntilThreadSheet(props: {
                 );
             }}
           />
-          <Button label="Cancel" tone="secondary" onPress={props.onClose} />
+          <Button label={translateCopy("Cancel")} tone="secondary" onPress={props.onClose} />
         </View>
       </View>
     </Modal>

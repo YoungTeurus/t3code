@@ -1,3 +1,4 @@
+import { createChatMarkdownParser } from "@t3tools/shared/markdownPipeline";
 import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
 import { type AssetResource, EnvironmentId } from "@t3tools/contracts";
 import type { PluggableList } from "unified";
@@ -32,7 +33,7 @@ async function renderBody(
 ) {
   const { repository = null, text = "first line\nsecond line", ...props } = options;
   const context = {
-    remarkPlugins: [],
+    extensions: {},
     lineBreaks: sourceControlClients.get(host).hardLineBreaks ?? false,
     threadRef: null,
     repository,
@@ -109,7 +110,7 @@ function markdown(
   return (
     <PullRequestMarkdownContext
       value={{
-        remarkPlugins,
+        extensions: { parse: createChatMarkdownParser(remarkPlugins) },
         lineBreaks: sourceControlClients.get(provider ?? "unknown").hardLineBreaks ?? false,
         threadRef: null,
         repository: null,

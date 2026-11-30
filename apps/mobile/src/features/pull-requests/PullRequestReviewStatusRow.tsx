@@ -1,3 +1,4 @@
+import { useGT, T } from "gt-react-native";
 import { reviewerStateLabel } from "@t3tools/client-runtime/pull-request-review";
 import type { PullRequestDetail, PullRequestReviewerState } from "@t3tools/contracts";
 import { useState } from "react";
@@ -23,13 +24,15 @@ const STATE_SYMBOLS: Record<
 
 /** Each reviewer's standing and the completion a host counts, for a host that reports them. */
 export function PullRequestReviewStatusRow(props: { readonly pr: PullRequestDetail }) {
+  const translateCopy = useGT();
+
   const [expanded, setExpanded] = useState(false);
   const status = props.pr.reviewStatus;
   if (status === undefined) return null;
   return (
     <Animated.View layout={PR_ROW_LAYOUT}>
       <PullRequestCardRow
-        title="Review progress"
+        title={translateCopy("Review progress")}
         icon="list.number"
         {...(status.completionPercent === undefined
           ? {}
@@ -46,7 +49,9 @@ export function PullRequestReviewStatusRow(props: { readonly pr: PullRequestDeta
           className="pl-8"
         >
           {status.reviewers.length === 0 ? (
-            <Text className="px-4 py-3 text-sm text-foreground-muted">No reviewers yet</Text>
+            <Text className="px-4 py-3 text-sm text-foreground-muted">
+              <T>No reviewers yet</T>
+            </Text>
           ) : (
             status.reviewers.map((reviewer) => {
               const label = reviewerStateLabel(reviewer);

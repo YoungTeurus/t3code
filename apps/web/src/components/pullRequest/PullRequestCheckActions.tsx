@@ -1,3 +1,4 @@
+import { useGT, T } from "gt-react";
 import { useAtomValue } from "@effect/atom-react";
 import { checkActionConfirmation } from "@t3tools/client-runtime/pull-request-review";
 import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
@@ -49,6 +50,8 @@ export function PullRequestCheckActions({
   actions: ReadonlyArray<PullRequestCheckAction>;
   onDone: () => void;
 }) {
+  const translateCopy = useGT();
+
   const canWrite = useAtomValue(
     pullRequestEnvironment.runCheckAction.permissionAtom(environmentId),
   );
@@ -85,7 +88,10 @@ export function PullRequestCheckActions({
       return;
     }
     setAsking(null);
-    toastManager.add({ type: "success", title: `${action.label}: done` });
+    toastManager.add({
+      type: "success",
+      title: translateCopy("{value0}: done", { value0: action.label }),
+    });
     onDone();
   };
 
@@ -116,12 +122,12 @@ export function PullRequestCheckActions({
                 size="icon-xs"
                 variant="ghost"
                 disabled={pending}
-                aria-label={`Actions for ${check}`}
+                aria-label={translateCopy("Actions for {value0}", { value0: check })}
               />
             )
           }
         >
-          {check === null ? "Check actions" : <EllipsisIcon aria-hidden />}
+          {check === null ? translateCopy("Check actions") : <EllipsisIcon aria-hidden />}
         </MenuTrigger>
         <MenuPopup align="end">
           {actions.map((action) => {
@@ -159,7 +165,11 @@ export function PullRequestCheckActions({
           <DialogPanel>
             <Textarea
               autoFocus
-              placeholder={asking?.reason === "required" ? "Reason (required)" : "Reason"}
+              placeholder={
+                asking?.reason === "required"
+                  ? translateCopy("Reason (required)")
+                  : translateCopy("Reason")
+              }
               value={reason}
               maxLength={1000}
               onChange={(event) => setReason(event.target.value)}
@@ -173,7 +183,7 @@ export function PullRequestCheckActions({
               disabled={pending}
               onClick={() => setAsking(null)}
             >
-              Cancel
+              <T>Cancel</T>
             </Button>
             <Button
               type="button"
@@ -181,7 +191,7 @@ export function PullRequestCheckActions({
               disabled={pending || (asking?.reason === "required" && trimmed.length === 0)}
               onClick={() => (asking === null ? undefined : void run(asking, trimmed || undefined))}
             >
-              {pending ? "Working..." : (asking?.label ?? "")}
+              {pending ? translateCopy("Working...") : (asking?.label ?? "")}
             </Button>
           </DialogFooter>
         </DialogPopup>

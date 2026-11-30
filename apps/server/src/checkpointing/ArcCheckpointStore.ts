@@ -407,6 +407,7 @@ export const makeArcCheckpoints = Effect.fn("ArcCheckpointStore.make")(function*
     const manifest = yield* capture(ctx);
     const encoded = yield* io(ctx.cwd, "encodeManifest", encodeManifest(manifest));
     yield* atomicWrite(yield* refPath(ctx, input.checkpointRef), Buffer.from(encoded));
+    return null;
   });
 
   const directoryReplacements = Effect.fn("ArcCheckpointStore.directoryReplacements")(function* (
@@ -735,6 +736,9 @@ export const makeArcCheckpoints = Effect.fn("ArcCheckpointStore.make")(function*
     });
   return {
     captureCheckpoint: serialized(captureCheckpoint),
+    // Arc checkpoints are manifests, so they keep the full capture path instead of Git's HEAD shortcut.
+    resolveCleanHead: (_cwd: string) => Effect.succeed(null),
+    captureHeadCheckpoint: (input) => Effect.fail(error(input.cwd, "headCheckpointUnsupported")),
     restoreCheckpoint: serialized(restoreCheckpoint),
     diffCheckpoints: serialized(diffCheckpoints),
     listAuthoredPaths,
