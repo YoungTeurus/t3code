@@ -1171,7 +1171,7 @@ function makeInert(node: Root | Element) {
 }
 
 /** ChatMarkdown's sanitized hast for `text`, rendered by Words. */
-function renderParsedMath(tree: Root, options: RenderOptions) {
+function renderParsedMath(tree: Root, source: string, options: RenderOptions) {
   const svgIn = (node: Root | Element): Element | undefined => {
     for (const child of node.children) {
       if (child.type !== "element") continue;
@@ -1199,14 +1199,15 @@ function renderParsedMath(tree: Root, options: RenderOptions) {
         const fence = "`".repeat(
           Math.max(3, ...Array.from(tex.matchAll(/`+/g), ([run]) => run.length + 1)),
         );
-        const svg = svgIn(parse(`${fence}math\n${tex}\n${fence}`, options));
+        const start = code.position?.start.offset;
+        const end = code.position?.end.offset;
+        const markdown = classes.includes("math-inline")
+          ? typeof start === "number" && typeof end === "number"
+            ? source.slice(start, end)
+            : `$${tex}$`
+          : `${fence}math\n${tex}\n${fence}`;
+        const svg = svgIn(parse(markdown, options));
         if (svg) {
-          if (classes.includes("math-inline")) {
-            svg.properties.style = String(svg.properties.style ?? "").replace(
-              /display:\s*block/g,
-              "display:inline-block",
-            );
-          }
           node.children[index] = svg;
           continue;
         }
@@ -1238,7 +1239,7 @@ export function wordsHast(text: string, options: WordsHastOptions): Root {
   const source = insights?.source ?? text;
   const tree =
     insights?.tree ?? extensions.parse?.(source, options) ?? parse(source, renderOptions);
-  if (extensions.parse && options.math) renderParsedMath(tree, renderOptions);
+  if (extensions.parse && options.math) renderParsedMath(tree, source, renderOptions);
   const walk: Walk = {
     render: (markdown, indent) =>
       parse(markdown, {

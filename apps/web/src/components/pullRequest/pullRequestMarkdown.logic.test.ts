@@ -160,3 +160,30 @@ it.each([
     [layout, layout === "display" ? `\\[\n${tex}\n\\]\n\n` : `\\(${tex}\\)`],
   ]);
 });
+
+it.each(["Formula $\\sum_{i=0}^n i$ here.", "Formula $a\\$b$ here.", "Formula \\(a$b\\) here."])(
+  "keeps Arcanum inline math geometry identical to ordinary Markdown: %s",
+  (source) => {
+    const options = { math: true, breaks: false, escapeHtml: false, insights: false };
+    const svgProperties = (node: Root | Element): Element["properties"] | undefined => {
+      for (const child of node.children) {
+        if (child.type !== "element") continue;
+        if (child.tagName === "svg") return child.properties;
+        const found = svgProperties(child);
+        if (found) return found;
+      }
+    };
+    const ordinary = svgProperties(wordsHast(source, { ...options, extensions: {} }));
+    const arcanum = svgProperties(
+      wordsHast(source, {
+        ...options,
+        extensions: pullRequestMarkdownExtensions({
+          provider: "arcanum",
+          url: "https://a.yandex-team.ru/review/1",
+        }),
+      }),
+    );
+    expect(ordinary).toBeDefined();
+    expect(arcanum).toEqual(ordinary);
+  },
+);
