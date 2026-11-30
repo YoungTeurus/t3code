@@ -759,10 +759,19 @@ export function createChatMarkdownParser(plugins: PluggableList) {
     const key = `${+options.math}${+options.breaks}`;
     let processor = processors.get(key);
     if (processor === undefined) {
-      processor = imageSourceProcessor();
-      if (options.math) processor.use(remarkMath, { singleDollarTextMath: true });
-      if (options.breaks) processor.use(remarkBreaks);
-      processor.use(plugins).freeze();
+      const markdownProcessor = unified().use(remarkParse).use(CHAT_MARKDOWN_REMARK_PLUGINS);
+      if (options.math) markdownProcessor.use(remarkMath, { singleDollarTextMath: true });
+      if (options.breaks) markdownProcessor.use(remarkBreaks);
+      processor = markdownProcessor
+        .use(plugins)
+        .use(remarkRehype, { allowDangerousHtml: true })
+        .use(rehypePreserveBareAnchorPlaceholders)
+        .use(rehypeRawWhenPresent)
+        .use(rehypePreserveImageSourceMeta)
+        .use(rehypeNormalizeLocalFileLinks)
+        // Words applies the DOM-clobber prefix when it sanitizes the final tree.
+        .use(rehypeSanitize, { ...CHAT_MARKDOWN_SANITIZE_SCHEMA, clobberPrefix: "" })
+        .freeze();
       processors.set(key, processor);
     }
     return processor.runSync(processor.parse(markdown), markdown);

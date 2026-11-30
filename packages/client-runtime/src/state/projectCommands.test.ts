@@ -46,7 +46,9 @@ const PROJECT = {
   workspaceRoot: "/scratch",
 } as EnvironmentProject;
 
-const makeHarness = Effect.fn("TestProjectCommands.makeHarness")(function* () {
+const makeHarness = Effect.fn("TestProjectCommands.makeHarness")(function* (
+  searchKind: "file" | "directory" = "file",
+) {
   const metadataRequests: string[][] = [];
   const file = { byteLength: 5 };
   const readResponse = {
@@ -66,7 +68,7 @@ const makeHarness = Effect.fn("TestProjectCommands.makeHarness")(function* () {
           [WS_METHODS.projectsEnsureScratch]: () => Effect.succeed({ projectId: PROJECT_ID }),
           [WS_METHODS.projectsSearchEntries]: (input: { cwd: string }) =>
             Effect.succeed({
-              entries: [{ path: "foo", kind: "file" as const }],
+              entries: [{ path: "foo", kind: searchKind }],
               truncated: false,
               ...(input.cwd === "/indexed" ? { source: { index: "repo/main" } } : {}),
             }),
@@ -407,26 +409,33 @@ describe("writeFile metadata", () => {
 });
 
 describe("searchEntries metadata", () => {
-  it.effect("seeds kinds from a local search but not from a server index's", () =>
-    Effect.gen(function* () {
-      const h = yield* makeHarness();
-      for (const cwd of ["/local", "/indexed"]) {
-        yield* AtomRegistry.getResult(
-          h.registry,
-          h.commands.searchEntries({
-            environmentId: ENVIRONMENT_ID,
-            input: { cwd, query: "foo", limit: 10 },
-          }),
-          { suspendOnWaiting: true },
+  it.effect.each(["file", "directory"] as const)(
+    "seeds only local directory metadata for %s entries",
+    (kind) =>
+      Effect.gen(function* () {
+        const h = yield* makeHarness(kind);
+        for (const cwd of ["/local", "/indexed"]) {
+          yield* AtomRegistry.getResult(
+            h.registry,
+            h.commands.searchEntries({
+              environmentId: ENVIRONMENT_ID,
+              input: { cwd, query: "foo", limit: 10 },
+            }),
+            { suspendOnWaiting: true },
+          );
+          yield* AtomRegistry.getResult(
+            h.registry,
+            h.commands.fileMetadata({
+              environmentId: ENVIRONMENT_ID,
+              input: { path: `${cwd}/foo` },
+            }),
+            { suspendOnWaiting: true },
+          );
+        }
+        expect(h.metadataRequests).toEqual(
+          kind === "directory" ? [["/indexed/foo"]] : [["/local/foo"], ["/indexed/foo"]],
         );
-        yield* AtomRegistry.getResult(
-          h.registry,
-          h.commands.fileMetadata({ environmentId: ENVIRONMENT_ID, input: { path: `${cwd}/foo` } }),
-          { suspendOnWaiting: true },
-        );
-      }
-      expect(h.metadataRequests).toEqual([["/indexed/foo"]]);
-    }).pipe(Effect.scoped),
+      }).pipe(Effect.scoped),
   );
 });
 
