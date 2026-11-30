@@ -342,7 +342,7 @@ const make = Effect.gen(function* () {
   const isArcWorkspace = Effect.fnUntraced(function* (folder: string) {
     for (let directory = path.resolve(folder); ; directory = path.dirname(directory)) {
       if (yield* exists(path.join(directory, ".git"))) return false;
-      if (yield* exists(path.join(directory, ".arc"))) return true;
+      if (yield* exists(path.join(directory, ".arc", "HEAD"))) return true;
       if (path.dirname(directory) === directory) return false;
     }
   });

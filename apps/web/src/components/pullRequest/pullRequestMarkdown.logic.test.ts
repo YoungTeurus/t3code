@@ -127,3 +127,36 @@ it.each([false, true])("renders Arcanum math only when enabled: %s", (math) => {
   });
   expect(JSON.stringify(tree).includes('"tagName":"svg"')).toBe(math);
 });
+
+it.each([
+  ["Formula $x^2$.", "x^2", "inline"],
+  ["Formula $$x^2$$.", "x^2", "display"],
+  ["Formula $$a$b$$.", "a$b", "display"],
+  ["```math\na$b\n```", "a$b", "display"],
+  ["Formula $$$a$$b$$$.", "a$$b", "display"],
+])("preserves Arcanum formula contents and layout: %s", (source, tex, layout) => {
+  const tree = wordsHast(source!, {
+    math: true,
+    breaks: false,
+    escapeHtml: false,
+    insights: false,
+    extensions: pullRequestMarkdownExtensions({
+      provider: "arcanum",
+      url: "https://a.yandex-team.ru/review/1",
+    }),
+  });
+  const formulas: Array<[unknown, unknown]> = [];
+  const visit = (node: Root | Element) => {
+    for (const child of node.children) {
+      if (child.type !== "element") continue;
+      if (child.properties.dataMarkdownMath) {
+        formulas.push([child.properties.dataMarkdownMath, child.properties.dataMarkdownCopy]);
+      }
+      visit(child);
+    }
+  };
+  visit(tree);
+  expect(formulas).toEqual([
+    [layout, layout === "display" ? `\\[\n${tex}\n\\]\n\n` : `\\(${tex}\\)`],
+  ]);
+});

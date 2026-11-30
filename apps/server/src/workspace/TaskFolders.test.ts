@@ -1528,6 +1528,9 @@ it.live("keeps Arc projects with tracked Git repositories on their native isolat
       state.workspaceRoot = projectRoot;
       state.trackedFolders = tracked(git);
       const folders = yield* TaskFolders.TaskFolders;
+      assert.isNotNull(yield* folders.plan({ projectId }));
+      assert.isNotNull(yield* folders.plan({ projectId, repositories: [{ path: git }] }));
+      yield* fileSystem.writeFileString(path.join(root, ".arc", "HEAD"), "arc-revision");
       assert.isNull(yield* folders.plan({ projectId }));
       const refusal = yield* folders
         .plan({ projectId, repositories: [{ path: git }] })

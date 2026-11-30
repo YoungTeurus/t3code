@@ -1196,8 +1196,17 @@ function renderParsedMath(tree: Root, options: RenderOptions) {
         )
       ) {
         const tex = code.children.map((part) => (part.type === "text" ? part.value : "")).join("");
-        const svg = svgIn(parse(child.tagName === "pre" ? `$$\n${tex}\n$$` : `$${tex}$`, options));
+        const fence = "`".repeat(
+          Math.max(3, ...Array.from(tex.matchAll(/`+/g), ([run]) => run.length + 1)),
+        );
+        const svg = svgIn(parse(`${fence}math\n${tex}\n${fence}`, options));
         if (svg) {
+          if (classes.includes("math-inline")) {
+            svg.properties.style = String(svg.properties.style ?? "").replace(
+              /display:\s*block/g,
+              "display:inline-block",
+            );
+          }
           node.children[index] = svg;
           continue;
         }
