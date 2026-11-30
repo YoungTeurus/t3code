@@ -766,7 +766,7 @@ export function createChatMarkdownParser(plugins: PluggableList) {
         .use(plugins)
         .use(remarkRehype, { allowDangerousHtml: true })
         .use(rehypePreserveBareAnchorPlaceholders)
-        .use(rehypeRawWhenPresent)
+        .use([rehypeRawWhenPresent])
         .use(rehypePreserveImageSourceMeta)
         .use(rehypeNormalizeLocalFileLinks)
         // Words applies the DOM-clobber prefix when it sanitizes the final tree.
